@@ -1,7 +1,7 @@
 ---
 name: review-pr
 description: First-pass review of a GitHub pull request in this repo — money and data consistency, performance, correctness, security and architecture fit — as one GitHub review with inline comments. Use when asked to "review PR #N", "check this PR", "do a first pass".
-version: 1.1.0
+version: 1.2.0
 license: MIT
 metadata:
   hermes:
@@ -21,6 +21,9 @@ time on design.
 - `gh` and read-only `git` (`fetch`, `log`, `diff`, `show`, `merge-base`). Nothing else is needed.
 - Publish only when this request asks for it ("review and post", "leave a review on #N").
   Otherwise show the draft and wait for "post it".
+- Every finding, line number and CI state comes from what you read for this request. Do not
+  reuse an earlier review of the same PR: it may have new commits. Comment on `headRefOid`
+  from step 1.
 
 ## Steps
 

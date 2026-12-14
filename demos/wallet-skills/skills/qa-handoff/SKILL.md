@@ -1,7 +1,7 @@
 ---
 name: qa-handoff
-description: Write a manual-QA instruction for a fix and post it as a GitHub issue comment, only after confirming the fix is what is actually serving locally and running every case. Use when asked "how should QA test #N", "write test steps", "can this go to QA?".
-version: 1.1.0
+description: Write a manual-QA instruction for a fix and post it as a comment on the fix PR, only after confirming the fix is what is actually serving locally and running every case. Use when asked "how should QA test #N", "write test steps", "can this go to QA?".
+version: 1.2.0
 license: MIT
 metadata:
   hermes:
@@ -23,6 +23,9 @@ wrong value raises a false bug or hides a real one. So the instruction is posted
 - HTTP only to `localhost:3000`. Database not needed; if used, only `agent_ro`.
 - Never rebuild, redeploy or restart anything yourself. If the fix is not running, stop.
 - Publish only when this request asks for it. Otherwise show the draft.
+- Every check result comes from a command run for this request. Do not reuse results from an
+  earlier attempt, including a blocked or failed command: run it again, the config or the build
+  may have changed.
 
 ## Steps
 
@@ -68,12 +71,14 @@ wrong value raises a false bug or hides a real one. So the instruction is posted
    before writing anything.
 
 5. **"With the bug" values** are numbers too. Take them from a recorded run against the buggy
-   build: the reproduction in the issue (only if it shows real responses) or a run you made
-   earlier in this session. Name the source. If there is none, write "not measured".
+   build: the reproduction in the issue (only if it shows real responses) or an earlier run in
+   this conversation whose raw responses and running commit you can quote. Name the source. If
+   there is none, write "not measured".
 
-6. **Write the comment** and post it to the issue only if asked:
+6. **Write the comment** and post it to the fix PR only if asked. If the request names an issue
+   instead, post there.
    ```sh
-   gh issue comment <issue> --body-file - <<'MD'
+   gh pr comment <pr> --body-file - <<'MD'
    ...
    MD
    ```

@@ -131,7 +131,7 @@ Keep the tool surface small and explicit.
 |---|---|---|
 | `review-pr` | "review PR #N" | GitHub review with inline comments, grouped by severity |
 | `incident-analysis` | "latency is up / errors on X" | root-cause hypothesis with evidence and next steps |
-| `qa-handoff` | "write QA steps for #N" / "can this go to QA?" | verified test instruction as an issue comment, or a stop with the reason |
+| `qa-handoff` | "write QA steps for #N" / "can this go to QA?" | verified test instruction as a comment on the fix PR, or a stop with the reason |
 | `issue-task` | "create a task for …" | GitHub issue with context, acceptance criteria, scope |
 
 Full text in `skills/*/SKILL.md`.
