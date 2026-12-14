@@ -1,7 +1,7 @@
 ---
 name: qa-handoff
 description: Write a manual-QA instruction for a fix and post it as a comment on the fix PR, only after confirming the fix is what is actually serving locally and running every case. Use when asked "how should QA test #N", "write test steps", "can this go to QA?".
-version: 1.2.0
+version: 1.2.1
 license: MIT
 metadata:
   hermes:
@@ -30,6 +30,12 @@ wrong value raises a false bug or hides a real one. So the instruction is posted
 ## Steps
 
 1. **Read the issue and the fix PR.**
+   The number in the request can be either. Resolve both sides first:
+   ```sh
+   gh pr view <N> --json number,closingIssuesReferences        # N is the fix PR → its issue
+   gh issue view <N> --json closedByPullRequestsReferences     # N is the issue → its fix PR
+   ```
+   If there is no fix PR, or more than one, stop and ask which one.
    ```sh
    gh issue view <issue>
    gh pr view <pr> --json number,state,headRefName,headRefOid,mergeCommit,body
@@ -75,13 +81,15 @@ wrong value raises a false bug or hides a real one. So the instruction is posted
    this conversation whose raw responses and running commit you can quote. Name the source. If
    there is none, write "not measured".
 
-6. **Write the comment** and post it to the fix PR only if asked. If the request names an issue
-   instead, post there.
+6. **Write the comment** and post it only if asked. It always goes to the fix PR from step 1:
    ```sh
    gh pr comment <pr> --body-file - <<'MD'
    ...
    MD
    ```
+   Post to an issue only when the request explicitly asks for it ("post it on the issue",
+   "comment on issue #5"). A number in the question ("can #6 go to QA?", "how should QA test
+   #5?") only says which fix to check, not where to post.
 
 ## Comment format
 
