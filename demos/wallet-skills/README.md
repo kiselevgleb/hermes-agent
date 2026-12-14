@@ -5,9 +5,9 @@ on. The skills do the routine parts of engineering work that are easy to get sub
 
 | Skill | Ask | Result |
 |---|---|---|
-| [`review-pr`](skills/review-pr/SKILL.md) | "review PR #12" | one GitHub review, inline comments grouped by severity |
+| [`review-pr`](skills/review-pr/SKILL.md) | "review PR #3" | one GitHub review, inline comments grouped by severity |
 | [`incident-analysis`](skills/incident-analysis/SKILL.md) | "p95 on /purchase is up" | cause, evidence with numbers, next steps |
-| [`qa-handoff`](skills/qa-handoff/SKILL.md) | "can #14 go to QA?" | a QA instruction with values from real responses, or a stop with the reason |
+| [`qa-handoff`](skills/qa-handoff/SKILL.md) | "can #6 go to QA?" | a QA instruction with values from real responses, or a stop with the reason |
 | [`issue-task`](skills/issue-task/SKILL.md) | "file a bug for this" | a GitHub issue with reproduction and acceptance criteria |
 
 The skills are specifications: goal, guardrails, steps with the exact commands, stop conditions,
@@ -284,5 +284,5 @@ Run a skill explicitly, so the bundled `github` skill does not pick up the reque
 ```sh
 cd demos/wallet-skills
 hermes
-> /review-pr review PR #12 and post the review
+> /review-pr review PR #3 and post the review
 ```
