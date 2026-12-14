@@ -23,10 +23,10 @@ export class CustomersController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List customers with balances. Pass nextCursor back as cursor.' })
+  @ApiOperation({ summary: 'List customers with balances, page by page.' })
   @ApiOkResponse({ type: CustomerListDto })
   list(@Query() query: ListCustomersQuery): Promise<CustomerListDto> {
-    return this.customers.list(query.cursor, query.limit ?? 20);
+    return this.customers.list(query.page ?? 1, query.limit ?? 20);
   }
 
   @Get(':id/wallet')
