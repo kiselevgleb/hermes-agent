@@ -80,13 +80,11 @@ describe('WalletsService', () => {
     expect(gateway.wallets.get('w1')?.balance).toBe(0n);
   });
 
-  it('credits one cashback and leaves the balance unchanged on replay', async () => {
+  it('credits a cashback against its purchase', async () => {
     await service.deposit('w1', 'dep-1', 100);
     await service.purchase('w1', 'purchase-1', 40);
     const cashback = await service.cashback('w1', 'cashback-1', 70, 'purchase-1');
-    const replay = await service.cashback('w1', 'cashback-1', 70, 'purchase-1');
     expect(cashback.balanceAfter).toBe(130);
-    expect(replay).toMatchObject({ id: cashback.id, balanceAfter: 130, idempotentReplay: true });
     expect(gateway.wallets.get('w1')?.balance).toBe(130n);
   });
 

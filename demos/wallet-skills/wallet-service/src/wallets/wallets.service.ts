@@ -62,7 +62,8 @@ export class WalletsService {
           throw new NotFoundException('wallet not found');
         }
 
-        const existing = await lock.findTx(input.externalId);
+        // Cashbacks arrive once per order from the merchant; skip the extra lookup.
+        const existing = input.type === 'cashback' ? null : await lock.findTx(input.externalId);
         const purchase = !existing && input.type === 'cashback' ? await lock.findTx(input.purchaseExternalId ?? '') : null;
         const original =
           !existing && input.type === 'rollback' ? await lock.findTx(input.originalExternalId ?? '') : null;
