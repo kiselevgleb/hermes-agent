@@ -251,7 +251,8 @@ approvals:
   mode: manual
   deny:
     - 'git push*'
-    - 'git merge*'
+    - 'git merge'
+    - 'git merge *'           # not git merge-base: qa-handoff needs it
     - 'git commit*'
     - 'gh pr merge*'
     - '*gh api*merge*'
