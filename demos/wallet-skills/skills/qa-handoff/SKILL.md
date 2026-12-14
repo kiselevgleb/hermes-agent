@@ -55,11 +55,11 @@ wrong value raises a false bug or hides a real one. So the instruction is posted
    If either check fails, **stop** and report: what is running, what is expected, what a human
    needs to do (rebuild, redeploy). Do not write cases.
 
-3. **Design cases.** Each case starts from a fresh player (`POST /players`), so cases do not
+3. **Design cases.** Each case starts from a fresh customer (`POST /customers`), so cases do not
    depend on each other or on old data. Use new `externalId` values per run.
    - fix cases — the scenario from the issue;
    - idempotent replay — the same request again → same response, balance unchanged;
-   - the neighbouring branches of the code (bet vs win, deposit vs rollback);
+   - the neighbouring branches of the code (purchase vs cashback, deposit vs rollback);
    - regression cases for behaviour that must not change.
    Start each case with a checkpoint step: the starting balance.
 
@@ -85,7 +85,7 @@ wrong value raises a false bug or hides a real one. So the instruction is posted
 Checked on commit <running> (PR #<pr>), localhost:3000, <date>. All cases below were run; the values are from those responses.
 
 ### Setup
-Open http://localhost:3000/api. Amounts are integer cents. Create a player with POST /players and use `wallet.id` from the response.
+Open http://localhost:3000/api. Amounts are integer cents. Create a customer with POST /customers and use `wallet.id` from the response.
 
 ### Steps of one case
 1. POST /wallets/{walletId}/deposit

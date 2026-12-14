@@ -43,7 +43,7 @@ time on design.
    - **Correctness** — edge cases, error mapping to HTTP codes, DTO validation.
    - **Security** — injection (`$queryRawUnsafe` with interpolated input), secrets in code or logs.
    - **Architecture** — module boundaries, controller/service split, tests for new behaviour.
-4. **For each finding** write: what goes wrong as a concrete input or sequence ("the same win
+4. **For each finding** write: what goes wrong as a concrete input or sequence ("the same cashback
    sent twice → balance credited twice"), why, and a suggested fix. Point to the existing code
    when the fix already exists elsewhere in the repo. No style points a linter would catch.
 5. **If you are not sure**, ask a question instead of asserting.

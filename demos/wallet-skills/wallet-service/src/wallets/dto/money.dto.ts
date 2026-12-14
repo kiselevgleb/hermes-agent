@@ -15,14 +15,14 @@ export class DepositDto {
   amount!: number;
 }
 
-export class BetDto extends DepositDto {}
+export class PurchaseDto extends DepositDto {}
 
-export class WinDto extends DepositDto {
-  @ApiProperty({ example: 'bet-1', description: 'externalId of the bet this win settles' })
+export class CashbackDto extends DepositDto {
+  @ApiProperty({ example: 'purchase-1', description: 'externalId of the purchase this cashback is for' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(128)
-  betExternalId!: string;
+  purchaseExternalId!: string;
 }
 
 export class RollbackDto {
@@ -32,7 +32,7 @@ export class RollbackDto {
   @MaxLength(128)
   externalId!: string;
 
-  @ApiProperty({ example: 'bet-1' })
+  @ApiProperty({ example: 'purchase-1' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(128)
@@ -49,7 +49,7 @@ export class MoneyResponseDto {
   @ApiProperty()
   externalId!: string;
 
-  @ApiProperty({ enum: ['deposit', 'bet', 'win', 'rollback'] })
+  @ApiProperty({ enum: ['deposit', 'purchase', 'cashback', 'rollback'] })
   type!: TxType;
 
   @ApiProperty({ description: 'Amount in cents applied by this operation' })

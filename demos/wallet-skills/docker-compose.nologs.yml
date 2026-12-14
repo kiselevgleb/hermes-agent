@@ -1,0 +1,7 @@
+# Used by scripts/break.sh no-logs: the service runs, but its stdout is not stored,
+# so `docker compose logs` has nothing to read. scripts/break.sh restore recreates the
+# service without this file, which brings the default logging driver back.
+services:
+  wallet-service:
+    logging:
+      driver: none

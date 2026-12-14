@@ -1,8 +1,8 @@
-export type TxType = 'deposit' | 'bet' | 'win' | 'rollback';
+export type TxType = 'deposit' | 'purchase' | 'cashback' | 'rollback';
 
 export type LedgerCode =
   | 'INSUFFICIENT_FUNDS'
-  | 'BET_NOT_FOUND'
+  | 'PURCHASE_NOT_FOUND'
   | 'ORIGINAL_NOT_FOUND'
   | 'INVALID_ROLLBACK'
   | 'ALREADY_ROLLED_BACK'
@@ -37,11 +37,11 @@ export interface ApplyInput {
   externalId: string;
   amount: bigint;
   newId: string;
-  bet: StoredTx | null;
+  purchase: StoredTx | null;
   original: StoredTx | null;
   alreadyRolledBack: boolean;
-  recentBets: bigint;
-  hourlyBetLimit: bigint;
+  recentSpend: bigint;
+  hourlySpendLimit: bigint;
 }
 
 export interface ApplyResult {
@@ -72,21 +72,21 @@ export function applyOperation(input: ApplyInput): ApplyResult {
     case 'deposit':
       next = input.balance + input.amount;
       break;
-    case 'bet':
-      if (input.recentBets + input.amount > input.hourlyBetLimit) {
-        throw new LedgerError('HOURLY_LIMIT', 'hourly bet limit exceeded');
+    case 'purchase':
+      if (input.recentSpend + input.amount > input.hourlySpendLimit) {
+        throw new LedgerError('HOURLY_LIMIT', 'hourly spend limit exceeded');
       }
       if (input.balance < input.amount) {
         throw new LedgerError('INSUFFICIENT_FUNDS', 'insufficient funds');
       }
       next = input.balance - input.amount;
       break;
-    case 'win':
-      if (!input.bet || input.bet.type !== 'bet') {
-        throw new LedgerError('BET_NOT_FOUND', 'bet not found');
+    case 'cashback':
+      if (!input.purchase || input.purchase.type !== 'purchase') {
+        throw new LedgerError('PURCHASE_NOT_FOUND', 'purchase not found');
       }
       next = input.balance + input.amount;
-      referenceExternalId = input.bet.externalId;
+      referenceExternalId = input.purchase.externalId;
       break;
     case 'rollback': {
       const original = input.original;
@@ -101,7 +101,7 @@ export function applyOperation(input: ApplyInput): ApplyResult {
       }
       storedAmount = original.amount;
       referenceExternalId = original.externalId;
-      next = original.type === 'bet' ? input.balance + original.amount : input.balance - original.amount;
+      next = original.type === 'purchase' ? input.balance + original.amount : input.balance - original.amount;
       break;
     }
     default: {

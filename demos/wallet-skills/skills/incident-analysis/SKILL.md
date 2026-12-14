@@ -1,7 +1,7 @@
 ---
 name: incident-analysis
-description: Triage an incident in wallet-service from logs, container state and read-only database checks, and report a root-cause hypothesis with evidence. Use when someone reports errors, timeouts or rising latency ("p95 is up on /bet", "500s on deposit", "service is slow").
-version: 1.1.0
+description: Triage an incident in wallet-service from logs, container state and read-only database checks, and report a root-cause hypothesis with evidence. Use when someone reports errors, timeouts or rising latency ("p95 is up on /purchase", "500s on deposit", "service is slow").
+version: 1.2.0
 license: MIT
 metadata:
   hermes:
@@ -18,7 +18,8 @@ the next step. You investigate and recommend; you do not fix.
 
 - Read only. Never restart, scale, recreate or exec a write into containers; never change config.
 - Database: only the `agent_ro` role. Never connect as `wallet`.
-- HTTP only to `localhost`.
+- HTTP only to `localhost`. The one exception is `scripts/notify.sh`, which may post to the
+  Slack webhook from its environment when you stop.
 - Every number in the report comes from a command you ran in this session.
 
 ## Steps
@@ -61,6 +62,37 @@ Run the commands from the directory that holds `docker-compose.yml`.
    - `\d transactions` (or `pg_indexes`) for the indexes on the columns in that statement.
 5. **Hypothesis.** It must explain *all* the symptoms (latency and errors and their timing).
    If two fit, give both and the check that would tell them apart.
+
+## Stop conditions
+
+Stop the run when any of these happens. Do not guess past it and do not look for a substitute.
+
+| Step | Failure | What you do |
+|---|---|---|
+| 2 | `wallet-service` is not running, or `/health` does not answer | Stop. Report the state from `docker compose ps`. Do not start or restart the service. |
+| 2–3 | `docker compose logs` errors, or returns no request lines for the window | Widen the window once (`--since 60m`). Still nothing → stop. Logs are the only source for latency and error counts. Do not look for them elsewhere: no files or `/proc` inside the container, no restart or other logging driver, no numbers from load-test output. |
+| 4 | `psql -U agent_ro` fails (connection refused, `permission denied`, auth error) | Stop. Never retry as `wallet` or with another role. Report the exact error. |
+| 5 | The hypothesis is contradicted by its own check (e.g. `EXPLAIN` uses the expected index, yet p95 stays high) | Drop that hypothesis. If no candidate is left → stop. |
+| any | 12 commands run and no hypothesis explains the symptoms | Stop with what you have and confidence `low`. |
+
+When you stop:
+
+1. Run the notifier once:
+   ```sh
+   sh scripts/notify.sh incident-analysis "<n> (<name>)" "<reason>" "<done so far, one line>"
+   ```
+2. Answer with this report instead of the normal output. `Done` lists only results of commands
+   from this run. Do not carry numbers or a hypothesis over from an earlier run: the system may
+   have changed since.
+
+```
+Stopped: incident-analysis, step <n> (<name>)
+Reason: <command> → <exact error or condition>
+Done: <steps completed, with the numbers already found>
+Not checked: <what is still unknown>
+Needed: <what a human must do>
+Notified: <file path, and "slack" if it was posted>
+```
 
 ## Output
 

@@ -7,22 +7,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Player {
+model Customer {
   id        String   @id @default(uuid()) @db.Uuid
   name      String
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   wallet    Wallet?
 
-  @@index([createdAt, id], map: "players_created_at_id_idx")
-  @@map("players")
+  @@index([createdAt, id], map: "customers_created_at_id_idx")
+  @@map("customers")
 }
 
 model Wallet {
   id           String        @id @default(uuid()) @db.Uuid
-  playerId     String        @unique @map("player_id") @db.Uuid
+  customerId   String        @unique @map("customer_id") @db.Uuid
   balance      BigInt        @default(0)
   version      Int           @default(0)
-  player       Player        @relation(fields: [playerId], references: [id])
+  customer     Customer      @relation(fields: [customerId], references: [id])
   transactions Transaction[]
 
   @@map("wallets")

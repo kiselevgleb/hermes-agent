@@ -1,21 +1,21 @@
-const PLAYER_LIST_SELECT = `
+const CUSTOMER_LIST_SELECT = `
 SELECT p.id::text AS id,
        p.name,
        p.created_at,
        w.id::text AS wallet_id,
        w.balance::text AS balance
-FROM players p
-INNER JOIN wallets w ON w.player_id = p.id
+FROM customers p
+INNER JOIN wallets w ON w.customer_id = p.id
 `;
 
-/** One query for a page of players and their wallets. Keyset, not OFFSET. */
-export const LIST_PLAYERS_SQL = `${PLAYER_LIST_SELECT}
+/** One query for a page of customers and their wallets. Keyset, not OFFSET. */
+export const LIST_CUSTOMERS_SQL = `${CUSTOMER_LIST_SELECT}
 ORDER BY p.created_at ASC, p.id ASC
 LIMIT $1`;
 
-export const LIST_PLAYERS_AFTER_SQL = `${PLAYER_LIST_SELECT}
+export const LIST_CUSTOMERS_AFTER_SQL = `${CUSTOMER_LIST_SELECT}
 WHERE (p.created_at, p.id) > (
-  SELECT created_at, id FROM players WHERE id = CAST($1 AS uuid)
+  SELECT created_at, id FROM customers WHERE id = CAST($1 AS uuid)
 )
 ORDER BY p.created_at ASC, p.id ASC
 LIMIT $2`;
@@ -29,13 +29,13 @@ FOR UPDATE
 `;
 
 /**
- * Hourly bet volume for one wallet.
+ * Hourly purchase volume for one wallet.
  * Uses transactions_wallet_id_created_at_idx. scripts/break.sh drops that index.
  */
-export const RECENT_BETS_SQL = `
+export const RECENT_PURCHASES_SQL = `
 SELECT COALESCE(SUM(amount), 0)::text AS total
 FROM transactions
 WHERE wallet_id = CAST($1 AS uuid)
-  AND type = 'bet'
+  AND type = 'purchase'
   AND created_at > NOW() - INTERVAL '1 hour'
 `;

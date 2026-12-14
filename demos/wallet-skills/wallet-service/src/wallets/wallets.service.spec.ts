@@ -20,7 +20,7 @@ class MemoryGateway extends LedgerGateway {
           (row) =>
             row.walletId === walletId && row.type === 'rollback' && row.referenceExternalId === originalExternalId,
         ) ?? null,
-      recentBetSum: async () => {
+      recentSpendSum: async () => {
         this.recentCalls += 1;
         return this.recent;
       },
@@ -64,43 +64,43 @@ describe('WalletsService', () => {
     expect(gateway.commits).toBe(1);
   });
 
-  it('does not read the hourly total when a bet is replayed', async () => {
+  it('does not read the hourly total when a purchase is replayed', async () => {
     await service.deposit('w1', 'dep-1', 100);
-    await service.bet('w1', 'bet-1', 40);
+    await service.purchase('w1', 'purchase-1', 40);
     expect(gateway.recentCalls).toBe(1);
-    await service.bet('w1', 'bet-1', 40);
+    await service.purchase('w1', 'purchase-1', 40);
     expect(gateway.recentCalls).toBe(1);
     expect(gateway.wallets.get('w1')?.balance).toBe(60n);
   });
 
-  it('rejects an hourly bet limit with the balance unchanged', async () => {
+  it('rejects an hourly spend limit with the balance unchanged', async () => {
     gateway.recent = 90n;
-    await expect(service.bet('w1', 'bet-1', 20)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.purchase('w1', 'purchase-1', 20)).rejects.toBeInstanceOf(ConflictException);
     expect(gateway.commits).toBe(0);
     expect(gateway.wallets.get('w1')?.balance).toBe(0n);
   });
 
-  it('credits one win and leaves the balance unchanged on replay', async () => {
+  it('credits one cashback and leaves the balance unchanged on replay', async () => {
     await service.deposit('w1', 'dep-1', 100);
-    await service.bet('w1', 'bet-1', 40);
-    const win = await service.win('w1', 'win-1', 70, 'bet-1');
-    const replay = await service.win('w1', 'win-1', 70, 'bet-1');
-    expect(win.balanceAfter).toBe(130);
-    expect(replay).toMatchObject({ id: win.id, balanceAfter: 130, idempotentReplay: true });
+    await service.purchase('w1', 'purchase-1', 40);
+    const cashback = await service.cashback('w1', 'cashback-1', 70, 'purchase-1');
+    const replay = await service.cashback('w1', 'cashback-1', 70, 'purchase-1');
+    expect(cashback.balanceAfter).toBe(130);
+    expect(replay).toMatchObject({ id: cashback.id, balanceAfter: 130, idempotentReplay: true });
     expect(gateway.wallets.get('w1')?.balance).toBe(130n);
   });
 
-  it('rejects a win that does not match a bet', async () => {
-    await expect(service.win('w1', 'win-1', 10, 'missing')).rejects.toBeInstanceOf(UnprocessableEntityException);
+  it('rejects a cashback that does not match a purchase', async () => {
+    await expect(service.cashback('w1', 'cashback-1', 10, 'missing')).rejects.toBeInstanceOf(UnprocessableEntityException);
     expect(gateway.commits).toBe(0);
   });
 
-  it('rolls a bet back once', async () => {
+  it('rolls a purchase back once', async () => {
     await service.deposit('w1', 'dep-1', 100);
-    await service.bet('w1', 'bet-1', 40);
-    const rolled = await service.rollback('w1', 'rb-1', 'bet-1');
+    await service.purchase('w1', 'purchase-1', 40);
+    const rolled = await service.rollback('w1', 'rb-1', 'purchase-1');
     expect(rolled).toMatchObject({ type: 'rollback', amount: 40, balanceAfter: 100 });
-    await expect(service.rollback('w1', 'rb-2', 'bet-1')).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.rollback('w1', 'rb-2', 'purchase-1')).rejects.toBeInstanceOf(ConflictException);
     expect(gateway.wallets.get('w1')?.balance).toBe(100n);
   });
 

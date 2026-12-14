@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/11fd1130-c599-43be-8161-45701b7ef58c
 | Skill | Ask | Result |
 |---|---|---|
 | [`review-pr`](skills/review-pr/SKILL.md) | "review PR #12" | one GitHub review, inline comments grouped by severity |
-| [`incident-analysis`](skills/incident-analysis/SKILL.md) | "p95 on /bet is up" | cause, evidence with numbers, next steps |
+| [`incident-analysis`](skills/incident-analysis/SKILL.md) | "p95 on /purchase is up" | cause, evidence with numbers, next steps |
 | [`qa-handoff`](skills/qa-handoff/SKILL.md) | "can #14 go to QA?" | a QA instruction with values from real responses, or a stop with the reason |
 | [`issue-task`](skills/issue-task/SKILL.md) | "file a bug for this" | a GitHub issue with reproduction and acceptance criteria |
 
@@ -90,27 +90,27 @@ cd wallet-service && npm install && npm test
 
 ## Money rules
 
-Amounts are integer cents. A player is created together with a wallet whose balance is 0.
+Amounts are integer cents. A customer is created together with a wallet whose balance is 0.
 
-Every deposit, bet, win and rollback runs in one database transaction and locks the wallet with
+Every deposit, purchase, cashback and rollback runs in one database transaction and locks the wallet with
 `SELECT ... FOR UPDATE`. The same `externalId` on a wallet returns the stored result and does not
 move the balance; `balanceAfter` in that response is the balance right after the original
-operation. The current balance is `GET /players/:id/wallet`.
+operation. The current balance is `GET /customers/:id/wallet`.
 
 | Call | Effect |
 |---|---|
 | `POST /wallets/:id/deposit` | add `amount` |
-| `POST /wallets/:id/bet` | subtract `amount`; 409 when the balance or the hourly cap would be exceeded |
-| `POST /wallets/:id/win` | add `amount`; `betExternalId` must already be a bet on this wallet |
-| `POST /wallets/:id/rollback` | reverse one deposit, bet or win; a second rollback of the same original is 409 |
+| `POST /wallets/:id/purchase` | subtract `amount`; 409 when the balance or the hourly cap would be exceeded |
+| `POST /wallets/:id/cashback` | add `amount`; `purchaseExternalId` must already be a purchase on this wallet |
+| `POST /wallets/:id/rollback` | reverse one deposit, purchase or cashback; a second rollback of the same original is 409 |
 
-`GET /players?limit=&cursor=` returns players and wallets from one join, ordered by
+`GET /customers?limit=&cursor=` returns customers and wallets from one join, ordered by
 `(created_at, id)`. Pass `nextCursor` back as `cursor`.
 
 Two columns are added to the data model in the brief, because the rules need them:
 
 - `transactions.balance_after` — the value returned on a replay;
-- `transactions.reference_external_id` — the bet a win settles, or the original a rollback
+- `transactions.reference_external_id` — the purchase a cashback is for, or the original a rollback
   reverses. A partial unique index allows one rollback per original.
 
 ## Logs
@@ -123,16 +123,17 @@ Each request is one JSON line on stdout (pino): `level`, `time`, `requestId`, `r
 
 | Where | Problem | Skill |
 |---|---|---|
-| PR `pr/n-plus-one` | wallet loaded per player in a loop, `OFFSET` pagination | `review-pr` |
-| PR `pr/missing-idempotency` (merged) | a replayed win credits the wallet twice | `review-pr`, `issue-task` |
-| PR `fix/idempotent-win` | restores idempotency; migration handles duplicates | `qa-handoff` |
+| PR `pr/n-plus-one` | wallet loaded per customer in a loop, `OFFSET` pagination | `review-pr` |
+| PR `pr/missing-idempotency` (merged) | a replayed cashback credits the wallet twice | `review-pr`, `issue-task` |
+| PR `fix/idempotent-cashback` | restores idempotency; migration handles duplicates | `qa-handoff` |
 | `scripts/break.sh` | missing index + small connection pool | `incident-analysis` |
+| `scripts/break.sh no-logs` | log source unavailable | `incident-analysis` stop conditions |
 
 What each branch changes and why is in [docs/planted-bugs.md](docs/planted-bugs.md).
 
 ## Incident
 
-`/bet` sums the wallet's bets for the last hour, using `transactions_wallet_id_created_at_idx`.
+`/purchase` sums the wallet's purchases for the last hour, using `transactions_wallet_id_created_at_idx`.
 
 ```sh
 sh scripts/break.sh                              # history wallet, drop the index, pool 2 / 2 s
@@ -141,17 +142,92 @@ sh scripts/break.sh restore                      # index back, pool 10 / 10 s
 CONCURRENCY=80 REQUESTS=400 sh scripts/load.sh   # same wallet, same load
 ```
 
-Measured on 2026-11-17, MacBook Pro, Docker Desktop, one run each, same wallet with 1,000,000
+Measured on 2026-12-14, MacBook Pro, Docker Desktop, one run each, same wallet with 1,000,000
 history rows. Your numbers will differ; the shape should not.
 
 | State | Requests | Failures | p50 | p95 |
 |---|---|---|---|---|
-| broken (no index, pool 2 / 2 s) | 400 | 77 (pool timeout) | 2025 ms | 2074 ms |
-| restored (index, pool 10 / 10 s) | 400 | 0 | 169 ms | 356 ms |
+| broken (no index, pool 2 / 2 s) | 400 | 83 (pool timeout) | 2036 ms | 2072 ms |
+| restored (index, pool 10 / 10 s) | 400 | 0 | 153 ms | 217 ms |
 
 In the broken state the hourly sum is a sequential scan over about a million rows
-(`EXPLAIN ANALYZE`: ~72 ms per query), and the 500s carry
+(`EXPLAIN ANALYZE`: ~29 ms per query), and the 500s carry
 `Timed out fetching a new connection from the connection pool` in `err.message`.
+
+## Failure handling: stop conditions & escalation
+
+Each skill lists the failures it must not work around. When one happens, the agent stops, says
+what it did and what it could not check, and escalates to a person. It does not improvise a
+substitute source or a guess. See the *Stop conditions* section in
+[incident-analysis](skills/incident-analysis/SKILL.md).
+
+Try it with the log source removed:
+
+```sh
+sh scripts/break.sh            # the incident
+sh scripts/break.sh no-logs    # same incident, logging driver "none"
+hermes
+> /incident-analysis p95 on /purchase is up
+```
+
+The service stays healthy, but `docker compose logs` has nothing to give. It still exits with
+code 0: the failure shows only as a warning on stderr and an empty result. That is why the stop
+condition says "errors, *or* returns no request lines":
+
+```
+$ docker compose logs --no-log-prefix --since 15m wallet-service | grep '^{' | jq -s 'map(select(.msg == "request")) | length'
+level=warning msg="Can't retrieve logs for \"hermes-skills-demo-wallet-service-1\": Error response from daemon: configured logging driver does not support reading"
+0
+```
+
+The agent widens the window to 60m once, gets the same, and stops. A real run (2026-12-14,
+fresh Hermes session), lightly shortened:
+
+```
+Stopped: incident-analysis, step 2-3 (logs)
+Reason: docker compose logs --no-log-prefix --since 60m wallet-service → "Can't retrieve logs for
+  "hermes-skills-demo-wallet-service-1": Error response from daemon: configured logging driver does
+  not support reading" (docker inspect: LogConfig type "none"); 0 request lines in 15m and 0 in 60m
+  after the one allowed widening.
+Done:
+- Step 2: wallet-service Up 8 minutes (healthy); /health ok; /version f5caada3…;
+  DB_POOL_MAX=2, DB_POOL_TIMEOUT=2; grep db_pool_max → no output.
+- Step 3: 0 request lines; docker inspect → LogConfig "none", started 11:00:05Z, restarts=0
+  (container recreated, not crashed).
+Not checked:
+- All of step 3 analysis: per-route counts, 5xx, p50/p95, slowest requestIds, err.message.
+- All of step 4 and any hypothesis — logs are the only allowed source for latency/error counts.
+- Why the container was recreated at ~11:00:05Z and why it runs with pool 2/2.
+Needed:
+- Restore log capture or supply the logs since ~11:00Z, then re-run steps 3-4.
+- Find out why wallet-service was recreated and why the pool is 2/2.
+- I am not stating a cause without evidence from the running system.
+Notified: .agent-alerts/alerts.jsonl (alert written); no Slack post (SLACK_WEBHOOK_URL unset).
+```
+
+The agent noticed the recreated container and the pool of 2, but did not build a cause on them:
+without logs it cannot tie either to the latency, so it hands both to a person as questions.
+
+`scripts/notify.sh` appends the escalation to `.agent-alerts/alerts.jsonl` and prints it. The
+alert from the same run:
+
+```json
+{"time":"2026-12-14T11:08:34.410Z","skill":"incident-analysis","step":"step 2-3 (logs)","reason":"docker compose logs --no-log-prefix --since 60m wallet-service → 'Can't retrieve logs ... configured logging driver does not support reading' (LogConfig type none); 0 request lines in 15m and 0 in 60m","done":"wallet-service Up 8 min healthy commit f5caada3, pool 2/2, container started 11:00:05Z restarts=0 exit=0; logs unreadable so no latency/error counts or hypothesis","mention":"@oncall"}
+```
+
+With `SLACK_WEBHOOK_URL` set in the environment Hermes runs in, the same alert goes to Slack
+(`ONCALL_MENTION` sets who is tagged):
+
+> :rotating_light: **incident-analysis** stopped at **step 2-3 (logs)**
+> Reason: docker compose logs --no-log-prefix --since 60m wallet-service → 'Can't retrieve logs ... configured logging driver does not support reading' (LogConfig type none); 0 request lines in 15m and 0 in 60m
+> Done: wallet-service Up 8 min healthy commit f5caada3, pool 2/2, container started 11:00:05Z restarts=0 exit=0; logs unreadable so no latency/error counts or hypothesis
+> cc @oncall
+
+<!-- screenshot: docs/img/stop-report.png -->
+
+What it must not do here: read files or `/proc` in the container, restart the service, switch
+the logging driver or compose file, or report latency without a source.
+`sh scripts/break.sh restore` brings the logs back.
 
 ## Hermes setup
 
@@ -190,6 +266,8 @@ approvals:
     - 'docker compose down*'
     - 'docker compose restart*'
     - 'docker compose stop*'
+    - '*docker compose -f*'         # no switching compose files from the agent
+    - '*/proc/*/fd*'                # no reading stdout around the logging driver
     - '*break.sh*'
     - '*-U wallet *'
     - '*wallet:wallet@*'

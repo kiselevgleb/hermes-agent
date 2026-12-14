@@ -11,7 +11,7 @@ import { money } from '../common/money';
 import { LedgerError, TxType, applyOperation } from './ledger';
 import { LedgerGateway } from './ledger.gateway';
 
-export const HOURLY_BET_LIMIT = Symbol('HOURLY_BET_LIMIT');
+export const HOURLY_SPEND_LIMIT = Symbol('HOURLY_SPEND_LIMIT');
 
 export interface MoneyResult {
   id: string;
@@ -27,19 +27,19 @@ export interface MoneyResult {
 export class WalletsService {
   constructor(
     private readonly ledger: LedgerGateway,
-    @Inject(HOURLY_BET_LIMIT) private readonly hourlyBetLimit: bigint,
+    @Inject(HOURLY_SPEND_LIMIT) private readonly hourlySpendLimit: bigint,
   ) {}
 
   deposit(walletId: string, externalId: string, amount: number): Promise<MoneyResult> {
     return this.apply(walletId, { type: 'deposit', externalId, amount: this.cents(amount) });
   }
 
-  bet(walletId: string, externalId: string, amount: number): Promise<MoneyResult> {
-    return this.apply(walletId, { type: 'bet', externalId, amount: this.cents(amount) });
+  purchase(walletId: string, externalId: string, amount: number): Promise<MoneyResult> {
+    return this.apply(walletId, { type: 'purchase', externalId, amount: this.cents(amount) });
   }
 
-  win(walletId: string, externalId: string, amount: number, betExternalId: string): Promise<MoneyResult> {
-    return this.apply(walletId, { type: 'win', externalId, amount: this.cents(amount), betExternalId });
+  cashback(walletId: string, externalId: string, amount: number, purchaseExternalId: string): Promise<MoneyResult> {
+    return this.apply(walletId, { type: 'cashback', externalId, amount: this.cents(amount), purchaseExternalId });
   }
 
   rollback(walletId: string, externalId: string, originalExternalId: string): Promise<MoneyResult> {
@@ -52,7 +52,7 @@ export class WalletsService {
       type: TxType;
       externalId: string;
       amount: bigint;
-      betExternalId?: string;
+      purchaseExternalId?: string;
       originalExternalId?: string;
     },
   ): Promise<MoneyResult> {
@@ -63,14 +63,14 @@ export class WalletsService {
         }
 
         const existing = await lock.findTx(input.externalId);
-        const bet = !existing && input.type === 'win' ? await lock.findTx(input.betExternalId ?? '') : null;
+        const purchase = !existing && input.type === 'cashback' ? await lock.findTx(input.purchaseExternalId ?? '') : null;
         const original =
           !existing && input.type === 'rollback' ? await lock.findTx(input.originalExternalId ?? '') : null;
         const alreadyRolledBack =
           !existing && input.type === 'rollback' && input.originalExternalId
             ? (await lock.findRollback(input.originalExternalId)) !== null
             : false;
-        const recentBets = !existing && input.type === 'bet' ? await lock.recentBetSum() : 0n;
+        const recentSpend = !existing && input.type === 'purchase' ? await lock.recentSpendSum() : 0n;
 
         const result = applyOperation({
           balance: lock.wallet.balance,
@@ -79,11 +79,11 @@ export class WalletsService {
           externalId: input.externalId,
           amount: input.amount,
           newId: randomUUID(),
-          bet,
+          purchase,
           original,
           alreadyRolledBack,
-          recentBets,
-          hourlyBetLimit: this.hourlyBetLimit,
+          recentSpend,
+          hourlySpendLimit: this.hourlySpendLimit,
         });
 
         if (!result.idempotent) {
@@ -121,7 +121,7 @@ export class WalletsService {
       case 'HOURLY_LIMIT':
       case 'ALREADY_ROLLED_BACK':
         return new ConflictException(error.message);
-      case 'BET_NOT_FOUND':
+      case 'PURCHASE_NOT_FOUND':
       case 'ORIGINAL_NOT_FOUND':
       case 'INVALID_ROLLBACK':
         return new UnprocessableEntityException(error.message);

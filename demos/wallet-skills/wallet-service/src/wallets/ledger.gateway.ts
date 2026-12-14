@@ -11,7 +11,7 @@ export interface WalletLock {
   readonly wallet: LockedWallet | null;
   findTx(externalId: string): Promise<StoredTx | null>;
   findRollback(originalExternalId: string): Promise<StoredTx | null>;
-  recentBetSum(): Promise<bigint>;
+  recentSpendSum(): Promise<bigint>;
   commitNew(tx: StoredTx, nextBalance: bigint): Promise<void>;
 }
 

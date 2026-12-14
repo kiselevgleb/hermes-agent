@@ -24,7 +24,7 @@ A good issue lets another engineer start without asking questions.
 
 1. **Gather context:** the user's description plus any linked incident report, PR review
    comment or log excerpt. Read the relevant code to name the exact module and endpoint.
-2. **Reproduce bugs when it is cheap** (curl against `localhost:3000`, fresh player) and include
+2. **Reproduce bugs when it is cheap** (curl against `localhost:3000`, fresh customer) and include
    the real request and response. If you could not reproduce it, say so in the issue.
 3. **Check for duplicates:**
    ```sh

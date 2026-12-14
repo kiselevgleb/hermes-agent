@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { asBigint, money } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
-import { LIST_PLAYERS_AFTER_SQL, LIST_PLAYERS_SQL } from '../wallets/sql';
-import { PlayerListDto, PlayerResponseDto, WalletResponseDto } from './dto/player.dto';
+import { LIST_CUSTOMERS_AFTER_SQL, LIST_CUSTOMERS_SQL } from '../wallets/sql';
+import { CustomerListDto, CustomerResponseDto, WalletResponseDto } from './dto/customer.dto';
 
-type PlayerRow = {
+type CustomerRow = {
   id: string;
   name: string;
   created_at: Date | string;
@@ -13,20 +13,20 @@ type PlayerRow = {
 };
 
 @Injectable()
-export class PlayersService {
+export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(name: string): Promise<PlayerResponseDto> {
+  async create(name: string): Promise<CustomerResponseDto> {
     const created = await this.prisma.$transaction(async (tx) => {
-      const player = await tx.player.create({ data: { name } });
-      const wallet = await tx.wallet.create({ data: { playerId: player.id, balance: 0n, version: 0 } });
-      return { player, wallet };
+      const customer = await tx.customer.create({ data: { name } });
+      const wallet = await tx.wallet.create({ data: { customerId: customer.id, balance: 0n, version: 0 } });
+      return { customer, wallet };
     });
 
     return {
-      id: created.player.id,
-      name: created.player.name,
-      createdAt: created.player.createdAt.toISOString(),
+      id: created.customer.id,
+      name: created.customer.name,
+      createdAt: created.customer.createdAt.toISOString(),
       wallet: {
         id: created.wallet.id,
         balance: money(created.wallet.balance),
@@ -35,26 +35,26 @@ export class PlayersService {
     };
   }
 
-  async wallet(playerId: string): Promise<WalletResponseDto> {
-    const player = await this.prisma.player.findUnique({
-      where: { id: playerId },
+  async wallet(customerId: string): Promise<WalletResponseDto> {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
       include: { wallet: true },
     });
-    if (!player) {
-      throw new NotFoundException('player not found');
+    if (!customer) {
+      throw new NotFoundException('customer not found');
     }
-    if (!player.wallet) {
+    if (!customer.wallet) {
       throw new NotFoundException('wallet not found');
     }
     return {
-      id: player.wallet.id,
-      playerId: player.id,
-      balance: money(player.wallet.balance),
-      version: player.wallet.version,
+      id: customer.wallet.id,
+      customerId: customer.id,
+      balance: money(customer.wallet.balance),
+      version: customer.wallet.version,
     };
   }
 
-  async list(cursor: string | undefined, limit: number): Promise<PlayerListDto> {
+  async list(cursor: string | undefined, limit: number): Promise<CustomerListDto> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new BadRequestException('limit must be between 1 and 100');
     }
@@ -62,7 +62,7 @@ export class PlayersService {
     const take = limit + 1;
     const rows = cursor
       ? await this.pageAfter(cursor, take)
-      : await this.prisma.$queryRawUnsafe<PlayerRow[]>(LIST_PLAYERS_SQL, take);
+      : await this.prisma.$queryRawUnsafe<CustomerRow[]>(LIST_CUSTOMERS_SQL, take);
 
     const page = rows.slice(0, limit);
     return {
@@ -78,12 +78,12 @@ export class PlayersService {
     };
   }
 
-  private async pageAfter(cursor: string, take: number): Promise<PlayerRow[]> {
-    const anchor = await this.prisma.player.findUnique({ where: { id: cursor }, select: { id: true } });
+  private async pageAfter(cursor: string, take: number): Promise<CustomerRow[]> {
+    const anchor = await this.prisma.customer.findUnique({ where: { id: cursor }, select: { id: true } });
     if (!anchor) {
       throw new BadRequestException('unknown cursor');
     }
-    return this.prisma.$queryRawUnsafe<PlayerRow[]>(LIST_PLAYERS_AFTER_SQL, cursor, take);
+    return this.prisma.$queryRawUnsafe<CustomerRow[]>(LIST_CUSTOMERS_AFTER_SQL, cursor, take);
   }
 }
 

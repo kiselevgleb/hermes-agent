@@ -18,7 +18,7 @@ async function bootstrap(): Promise<void> {
 
   const config = new DocumentBuilder()
     .setTitle('wallet-service')
-    .setDescription('Players, wallets, and an append-only ledger. Amounts are integer cents.')
+    .setDescription('Customers, wallets, and an append-only ledger. Amounts are integer cents.')
     .setVersion(process.env.GIT_COMMIT ?? 'dev')
     .build();
   SwaggerModule.setup('api', app, SwaggerModule.createDocument(app, config));

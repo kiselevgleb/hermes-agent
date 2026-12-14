@@ -29,7 +29,7 @@ services:
       DATABASE_URL: postgresql://wallet:wallet@postgres:5432/wallet?schema=public
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-10}
-      HOURLY_BET_LIMIT: ${HOURLY_BET_LIMIT:-10000000000}
+      HOURLY_SPEND_LIMIT: ${HOURLY_SPEND_LIMIT:-10000000000}
       PORT: "3000"
     ports:
       - "3000:3000"

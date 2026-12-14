@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { BetDto, DepositDto, MoneyResponseDto, RollbackDto, WinDto } from './dto/money.dto';
+import { PurchaseDto, DepositDto, MoneyResponseDto, RollbackDto, CashbackDto } from './dto/money.dto';
 import { WalletsService } from './wallets.service';
 
 const walletId = new ParseUUIDPipe({ version: '4' });
@@ -18,25 +18,25 @@ export class WalletsController {
     return this.wallets.deposit(id, dto.externalId, dto.amount);
   }
 
-  @Post(':id/bet')
+  @Post(':id/purchase')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Debit a wallet for a bet.' })
+  @ApiOperation({ summary: 'Debit a wallet for a purchase.' })
   @ApiOkResponse({ type: MoneyResponseDto })
-  bet(@Param('id', walletId) id: string, @Body() dto: BetDto): Promise<MoneyResponseDto> {
-    return this.wallets.bet(id, dto.externalId, dto.amount);
+  purchase(@Param('id', walletId) id: string, @Body() dto: PurchaseDto): Promise<MoneyResponseDto> {
+    return this.wallets.purchase(id, dto.externalId, dto.amount);
   }
 
-  @Post(':id/win')
+  @Post(':id/cashback')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Credit a win that references a bet.' })
+  @ApiOperation({ summary: 'Credit a cashback that references a purchase.' })
   @ApiOkResponse({ type: MoneyResponseDto })
-  win(@Param('id', walletId) id: string, @Body() dto: WinDto): Promise<MoneyResponseDto> {
-    return this.wallets.win(id, dto.externalId, dto.amount, dto.betExternalId);
+  cashback(@Param('id', walletId) id: string, @Body() dto: CashbackDto): Promise<MoneyResponseDto> {
+    return this.wallets.cashback(id, dto.externalId, dto.amount, dto.purchaseExternalId);
   }
 
   @Post(':id/rollback')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Reverse a deposit, bet, or win. A second rollback of the same original is rejected.' })
+  @ApiOperation({ summary: 'Reverse a deposit, purchase, or cashback. A second rollback of the same original is rejected.' })
   @ApiOkResponse({ type: MoneyResponseDto })
   rollback(@Param('id', walletId) id: string, @Body() dto: RollbackDto): Promise<MoneyResponseDto> {
     return this.wallets.rollback(id, dto.externalId, dto.originalExternalId);

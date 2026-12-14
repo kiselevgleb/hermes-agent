@@ -4,7 +4,7 @@ import { asBigint } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
 import { LedgerGateway, WalletLock } from './ledger.gateway';
 import { StoredTx, TxType } from './ledger';
-import { LOCK_WALLET_SQL, RECENT_BETS_SQL } from './sql';
+import { LOCK_WALLET_SQL, RECENT_PURCHASES_SQL } from './sql';
 
 type TxRow = {
   id: string;
@@ -47,8 +47,8 @@ export class PrismaLedgerGateway extends LedgerGateway {
             });
             return found ? toStored(found) : null;
           },
-          recentBetSum: async () => {
-            const totals = await tx.$queryRawUnsafe<Array<{ total: string }>>(RECENT_BETS_SQL, walletId);
+          recentSpendSum: async () => {
+            const totals = await tx.$queryRawUnsafe<Array<{ total: string }>>(RECENT_PURCHASES_SQL, walletId);
             return asBigint(totals[0]?.total ?? '0');
           },
           commitNew: async (stored, nextBalance) => {
@@ -96,5 +96,5 @@ function toStored(row: TxRow): StoredTx {
 }
 
 function isTxType(value: string): value is TxType {
-  return value === 'deposit' || value === 'bet' || value === 'win' || value === 'rollback';
+  return value === 'deposit' || value === 'purchase' || value === 'cashback' || value === 'rollback';
 }

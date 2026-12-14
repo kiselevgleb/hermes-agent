@@ -34,8 +34,8 @@ demos/wallet-skills/          # inside the Hermes Agent fork
 │   ├── qa-handoff/SKILL.md
 │   └── issue-task/SKILL.md
 ├── scripts/
-│   ├── seed.sh               # create test players / wallets
-│   ├── load.sh / load.mjs    # bet traffic with unique externalIds, prints p50/p95
+│   ├── seed.sh               # create test customers / wallets
+│   ├── load.sh / load.mjs    # purchase traffic with unique externalIds, prints p50/p95
 │   └── break.sh              # switch the incident on / restore
 └── docs/
     ├── decisions.md          # trade-offs (see section 6)
@@ -55,16 +55,16 @@ Small but realistic, so the skills have something meaningful to work on.
 **Stack:** NestJS, TypeScript, PostgreSQL (Prisma or TypeORM), Docker, Jest, structured JSON
 logs (pino) with `requestId`.
 
-**Domain:** players, wallets, ledger transactions.
+**Domain:** customers, wallets, ledger transactions.
 
 ### Data model
 
 ```
-players(id uuid pk, name text, created_at timestamptz)
-wallets(id uuid pk, player_id uuid fk unique, balance bigint not null check (balance >= 0),
+customers(id uuid pk, name text, created_at timestamptz)
+wallets(id uuid pk, customer_id uuid fk unique, balance bigint not null check (balance >= 0),
         version int not null default 0)
 transactions(id uuid pk, wallet_id uuid fk, external_id text not null,
-             type text check (type in ('deposit','bet','win','rollback')),
+             type text check (type in ('deposit','purchase','cashback','rollback')),
              amount bigint not null, created_at timestamptz,
              unique (wallet_id, external_id))           -- idempotency
 ```
@@ -75,13 +75,13 @@ Amounts in minor units (cents). Ledger is append-only.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | /players | create player + wallet |
-| GET | /players/:id/wallet | balance |
+| POST | /customers | create customer + wallet |
+| GET | /customers/:id/wallet | balance |
 | POST | /wallets/:id/deposit | `{ externalId, amount }` |
-| POST | /wallets/:id/bet | `{ externalId, amount }` |
-| POST | /wallets/:id/win | `{ externalId, amount, betExternalId }` |
+| POST | /wallets/:id/purchase | `{ externalId, amount }` |
+| POST | /wallets/:id/cashback | `{ externalId, amount, purchaseExternalId }` |
 | POST | /wallets/:id/rollback | `{ externalId, originalExternalId }` |
-| GET | /players?limit=&cursor= | list players with balances (keyset; the N+1 PR switches it to `page`) |
+| GET | /customers?limit=&cursor= | list customers with balances (keyset; the N+1 PR switches it to `page`) |
 | GET | /health, /version | liveness; `/version` returns the git commit baked into the image |
 
 Rules: every money operation runs in one DB transaction with `SELECT ... FOR UPDATE` on the
@@ -89,14 +89,14 @@ wallet; a repeated `externalId` returns the original result without changing the
 
 ### Planted problems (each on its own git branch / PR)
 
-1. **`pr/n-plus-one`** — `GET /players` loads wallets in a loop (N+1) and uses OFFSET
+1. **`pr/n-plus-one`** — `GET /customers` loads wallets in a loop (N+1) and uses OFFSET
    pagination. Target for `review-pr`.
-2. **`pr/missing-idempotency`** — `win` handler drops the unique check, so a replayed
+2. **`pr/missing-idempotency`** — `cashback` handler drops the unique check, so a replayed
    callback credits twice. Target for `review-pr` and `qa-handoff`.
 3. **`break.sh` incident** — enables a slow query path (missing index on
    `transactions(wallet_id, created_at)` for a wallet with a long history) + a connection-pool
    limit; under `load.sh` latency spikes and requests time out. Target for `incident-analysis`.
-4. **Fix PR `fix/idempotent-win`** — restores idempotency. Target for `qa-handoff`.
+4. **Fix PR `fix/idempotent-cashback`** — restores idempotency. Target for `qa-handoff`.
 
 ### Logging
 
@@ -148,11 +148,11 @@ Full text in `skills/*/SKILL.md`.
 3. **3:00–4:30 — `review-pr` on `pr/n-plus-one`.** Agent finds N+1 + OFFSET pagination,
    suggests a join/`include` and keyset pagination.
 4. **4:30–6:00 — `incident-analysis`.** Run `break.sh` + `load.sh`; ask "p95 latency on
-   /bet is up". Agent reads logs, correlates slow requests, runs `EXPLAIN` via the read-only
+   /purchase is up". Agent reads logs, correlates slow requests, runs `EXPLAIN` via the read-only
    role, points to the missing index and pool saturation.
-5. **6:00–8:00 — `qa-handoff` on `fix/idempotent-win`.** Agent first checks `/version` and
-   greps the built code in the container; then runs the cases with curl (fresh player,
-   deposit, bet, win, replay the same win → balance unchanged) and posts the instruction
+5. **6:00–8:00 — `qa-handoff` on `fix/idempotent-cashback`.** Agent first checks `/version` and
+   greps the built code in the container; then runs the cases with curl (fresh customer,
+   deposit, purchase, cashback, replay the same cashback → balance unchanged) and posts the instruction
    with expected values and "with the bug it was …".
    Bonus: run it before deploying the fix → agent **refuses** and explains why.
 6. **8:00–9:00 — Trade-offs.** Where the agent is not trusted (writes, merges), why every

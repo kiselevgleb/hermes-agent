@@ -1,5 +1,5 @@
 #!/bin/sh
-# Create three players and deposit 100.00 onto the first wallet.
+# Create three customers and deposit 100.00 onto the first wallet.
 set -eu
 BASE="${BASE_URL:-http://localhost:3000}"
 
@@ -27,11 +27,11 @@ field() {
   ' "$1" "$2"
 }
 
-alice=$(post alice '{"name":"alice"}' /players)
+alice=$(post alice '{"name":"alice"}' /customers)
 alice_wallet=$(field wallet.id "$alice")
 deposit=$(post alice-deposit '{"externalId":"seed-alice-deposit","amount":10000}' "/wallets/${alice_wallet}/deposit")
-bob=$(post bob '{"name":"bob"}' /players)
-cara=$(post cara '{"name":"cara"}' /players)
+bob=$(post bob '{"name":"bob"}' /customers)
+cara=$(post cara '{"name":"cara"}' /customers)
 
 alice_id=$(field id "$alice")
 alice_balance=$(field balanceAfter "$deposit")
@@ -40,8 +40,8 @@ bob_wallet=$(field wallet.id "$bob")
 cara_id=$(field id "$cara")
 cara_wallet=$(field wallet.id "$cara")
 
-echo "alice player=${alice_id} wallet=${alice_wallet} balanceAfter=${alice_balance}"
-echo "bob   player=${bob_id} wallet=${bob_wallet}"
-echo "cara  player=${cara_id} wallet=${cara_wallet}"
-echo "list    ${BASE}/players?limit=20"
+echo "alice customer=${alice_id} wallet=${alice_wallet} balanceAfter=${alice_balance}"
+echo "bob   customer=${bob_id} wallet=${bob_wallet}"
+echo "cara  customer=${cara_id} wallet=${cara_wallet}"
+echo "list    ${BASE}/customers?limit=20"
 echo "swagger ${BASE}/api"

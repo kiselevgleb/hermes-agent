@@ -1,24 +1,24 @@
-// Traffic for the incident demo. Each bet uses its own externalId, so the
+// Traffic for the incident demo. Each purchase uses its own externalId, so the
 // ledger actually writes. k6 or autocannon would resend one body and only
 // measure idempotent replays.
 
 const base = process.env.BASE_URL ?? 'http://localhost:3000';
 const total = Number(process.env.REQUESTS ?? 100);
 const concurrency = Number(process.env.CONCURRENCY ?? 20);
-const betAmount = Number(process.env.BET_AMOUNT ?? 100);
+const purchaseAmount = Number(process.env.PURCHASE_AMOUNT ?? 100);
 
 if (!Number.isInteger(total) || total < 1) throw new Error('REQUESTS must be a positive integer');
 if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('CONCURRENCY must be a positive integer');
-if (!Number.isInteger(betAmount) || betAmount < 1) throw new Error('BET_AMOUNT must be a positive integer');
+if (!Number.isInteger(purchaseAmount) || purchaseAmount < 1) throw new Error('PURCHASE_AMOUNT must be a positive integer');
 
-const depositAmount = total * betAmount;
-if (!Number.isSafeInteger(depositAmount)) throw new Error('REQUESTS * BET_AMOUNT exceeds a safe integer');
+const depositAmount = total * purchaseAmount;
+if (!Number.isSafeInteger(depositAmount)) throw new Error('REQUESTS * PURCHASE_AMOUNT exceeds a safe integer');
 
 await waitForHealth();
 const version = await getJson('/version');
 // A run id keeps externalIds unique when the same wallet is loaded more than once.
 const runId = `load-${Date.now()}`;
-const walletId = process.env.WALLET_ID || (await post('/players', { name: runId })).wallet.id;
+const walletId = process.env.WALLET_ID || (await post('/customers', { name: runId })).wallet.id;
 await post(`/wallets/${walletId}/deposit`, {
   externalId: `${runId}-deposit`,
   amount: depositAmount,
@@ -37,10 +37,10 @@ async function worker() {
     const externalId = `${runId}-${index}`;
     const started = performance.now();
     try {
-      const response = await fetch(`${base}/wallets/${walletId}/bet`, {
+      const response = await fetch(`${base}/wallets/${walletId}/purchase`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-request-id': externalId },
-        body: JSON.stringify({ externalId, amount: betAmount }),
+        body: JSON.stringify({ externalId, amount: purchaseAmount }),
         signal: AbortSignal.timeout(20_000),
       });
       const text = await response.text();

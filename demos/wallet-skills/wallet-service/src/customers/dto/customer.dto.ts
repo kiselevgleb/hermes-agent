@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
-export class CreatePlayerDto {
+export class CreateCustomerDto {
   @ApiProperty({ example: 'alice' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
@@ -11,8 +11,8 @@ export class CreatePlayerDto {
   name!: string;
 }
 
-export class ListPlayersQuery {
-  @ApiProperty({ required: false, description: 'Player id of the last row on the previous page' })
+export class ListCustomersQuery {
+  @ApiProperty({ required: false, description: 'Customer id of the last row on the previous page' })
   @IsOptional()
   @IsUUID('4')
   cursor?: string;
@@ -31,7 +31,7 @@ export class WalletResponseDto {
   id!: string;
 
   @ApiProperty()
-  playerId!: string;
+  customerId!: string;
 
   @ApiProperty({ description: 'Current balance in cents' })
   balance!: number;
@@ -51,7 +51,7 @@ export class CreatedWalletDto {
   version!: number;
 }
 
-export class PlayerResponseDto {
+export class CustomerResponseDto {
   @ApiProperty()
   id!: string;
 
@@ -65,7 +65,7 @@ export class PlayerResponseDto {
   wallet!: CreatedWalletDto;
 }
 
-export class PlayerListItemDto {
+export class CustomerListItemDto {
   @ApiProperty()
   id!: string;
 
@@ -82,9 +82,9 @@ export class PlayerListItemDto {
   balance!: number;
 }
 
-export class PlayerListDto {
-  @ApiProperty({ type: [PlayerListItemDto] })
-  items!: PlayerListItemDto[];
+export class CustomerListDto {
+  @ApiProperty({ type: [CustomerListItemDto] })
+  items!: CustomerListItemDto[];
 
   @ApiProperty()
   limit!: number;

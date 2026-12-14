@@ -4,6 +4,12 @@
 
 Each skill states its goal, inputs, steps, stop conditions, and output format. They are reviewed like code. The wording is the product: a vague skill produces a vague review.
 
+## Stops are explicit
+
+A skill names the failures it must not work around: no logs, no database access, a hypothesis its own check contradicts, no answer after a fixed number of commands. On any of them the agent stops and reports what it did, what it could not check and what a person needs to do. An agent that cannot read logs and then reasons from other signals produces a confident report with no evidence, which is worse than no report.
+
+The escalation is a script (`scripts/notify.sh`), not a network tool given to the agent. It writes to a local file by default and posts to Slack only when `SLACK_WEBHOOK_URL` is set in the environment, so the webhook never appears in a command, and the agent's own HTTP access stays limited to localhost. `scripts/break.sh no-logs` turns the log source off to show the stop in the demo.
+
 ## Verify before publishing
 
 The QA skill does not trust "merged" or "tagged". It checks the process that is actually serving (`GET /version`, then a grep of the built file in the container) and runs the cases. Expected numbers are copied from those responses.
@@ -26,7 +32,7 @@ The agent comments and proposes. A person merges and deploys. `review-pr` posts 
 
 ## Keyset pagination on the main branch
 
-`GET /players` is one join, ordered by `(created_at, id)`, and the next page is a cursor. The planted review target is the branch that replaces this with a per-player query and `OFFSET`. That diff is described in [planted-bugs.md](planted-bugs.md).
+`GET /customers` is one join, ordered by `(created_at, id)`, and the next page is a cursor. The planted review target is the branch that replaces this with a per-customer query and `OFFSET`. That diff is described in [planted-bugs.md](planted-bugs.md).
 
 ## Idempotency is stored, not recomputed
 
@@ -34,13 +40,13 @@ A repeated `externalId` returns the original transaction, including `balance_aft
 
 ## One rollback per original
 
-The spec's unique key stops a provider from applying the same callback twice. It does not stop a second rollback id from refunding the same bet. `transactions_one_rollback` is a partial unique index on `(wallet_id, reference_external_id)` for `type = 'rollback'`.
+The spec's unique key stops a merchant from applying the same callback twice. It does not stop a second rollback id from refunding the same purchase. `transactions_one_rollback` is a partial unique index on `(wallet_id, reference_external_id)` for `type = 'rollback'`.
 
 ## The slow query is a real read
 
-Every new bet sums that wallet's bets for the last hour and rejects the bet when `HOURLY_BET_LIMIT` would be exceeded. The default limit is high enough that the demo never trips it. The statement is there so `EXPLAIN` on an incident has a query that needs `transactions_wallet_id_created_at_idx`.
+Every new purchase sums that wallet's purchases for the last hour and rejects the purchase when `HOURLY_SPEND_LIMIT` would be exceeded. The default limit is high enough that the demo never trips it. The statement is there so `EXPLAIN` on an incident has a query that needs `transactions_wallet_id_created_at_idx`.
 
-Dropping that index alone is not enough. `transactions_wallet_external_id_unique` also starts with `wallet_id`, so Postgres can still find a small wallet's rows quickly. The incident only shows up for a wallet with a long history, so `scripts/break.sh` gives one wallet a million old bets and `scripts/load.sh` bets on that wallet. A missing index on an empty or evenly spread table would not show up in latency.
+Dropping that index alone is not enough. `transactions_wallet_external_id_unique` also starts with `wallet_id`, so Postgres can still find a small wallet's rows quickly. The incident only shows up for a wallet with a long history, so `scripts/break.sh` gives one wallet a million old purchases and `scripts/load.sh` sends purchases to that wallet. A missing index on an empty or evenly spread table would not show up in latency.
 
 The pool is shrunk to 2 with a 2 s timeout, so the slow query turns into a queue, and the queue turns into `500` lines with a Prisma pool-timeout message. That gives the agent two independent signals (slow plan, pool errors) that one hypothesis has to explain.
 
