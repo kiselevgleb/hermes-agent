@@ -178,46 +178,51 @@ level=warning msg="Can't retrieve logs for \"hermes-skills-demo-wallet-service-1
 ```
 
 The agent widens the window to 60m once, gets the same, and stops. A real run (2026-12-14,
-fresh Hermes session), lightly shortened:
+fresh Hermes session, right after a full triage of the same incident), lightly shortened:
 
 ```
 Stopped: incident-analysis, step 2-3 (logs)
 Reason: docker compose logs --no-log-prefix --since 60m wallet-service → "Can't retrieve logs for
   "hermes-skills-demo-wallet-service-1": Error response from daemon: configured logging driver does
-  not support reading" (docker inspect: LogConfig type "none"); 0 request lines in 15m and 0 in 60m
-  after the one allowed widening.
+  not support reading" (docker inspect: LogConfig type "none" {}); 0 request lines in 15m and 0 in
+  60m after the one allowed widening.
 Done:
-- Step 2: wallet-service Up 8 minutes (healthy); /health ok; /version f5caada3…;
-  DB_POOL_MAX=2, DB_POOL_TIMEOUT=2; grep db_pool_max → no output.
-- Step 3: 0 request lines; docker inspect → LogConfig "none", started 11:00:05Z, restarts=0
-  (container recreated, not crashed).
+- Step 2: wallet-service Up 21 seconds (healthy); /health ok; /version 3d3e1ab3…;
+  DB_POOL_MAX=2, DB_POOL_TIMEOUT=2; grep db_pool_max → no output (startup line not readable);
+  docker inspect → started 12:34:29Z, restarts=0, exit=0, oom=false.
+- Step 3: 0 request lines in 15m; 0 JSON lines in 60m; raw output is only the logging-driver
+  warning. No latency/error counts and no /purchase data.
 Not checked:
-- All of step 3 analysis: per-route counts, 5xx, p50/p95, slowest requestIds, err.message.
-- All of step 4 and any hypothesis — logs are the only allowed source for latency/error counts.
-- Why the container was recreated at ~11:00:05Z and why it runs with pool 2/2.
+- /purchase latency, 5xx, or any request data — the reported p95 is not observable.
+- What caused the 12:34:29 recreation and why the pool is 2/2.
+- DB state, indexes, locks, or EXPLAIN — stopped at step 2-3 per the stop condition.
 Needed:
-- Restore log capture or supply the logs since ~11:00Z, then re-run steps 3-4.
-- Find out why wallet-service was recreated and why the pool is 2/2.
-- I am not stating a cause without evidence from the running system.
-Notified: .agent-alerts/alerts.jsonl (alert written); no Slack post (SLACK_WEBHOOK_URL unset).
+- Restore log capture (logging driver is "none") or provide logs since 12:34:29Z; confirm what
+  caused the restart and why the pool is 2/2.
+- Re-run this triage once logs exist; do not infer a cause from the previous run — the system may
+  have changed.
+Notified: .agent-alerts/alerts.jsonl (alert written); no Slack (SLACK_WEBHOOK_URL unset).
+Confidence: low (no request data in the available logs).
 ```
 
 The agent noticed the recreated container and the pool of 2, but did not build a cause on them:
-without logs it cannot tie either to the latency, so it hands both to a person as questions.
+without logs it cannot tie either to the latency, so it hands both to a person as questions. The
+run before this one had found two causes for the same symptom (a dropped index and a dropped
+unique key); none of that was carried into this report.
 
 `scripts/notify.sh` appends the escalation to `.agent-alerts/alerts.jsonl` and prints it. The
 alert from the same run:
 
 ```json
-{"time":"2026-12-14T11:08:34.410Z","skill":"incident-analysis","step":"step 2-3 (logs)","reason":"docker compose logs --no-log-prefix --since 60m wallet-service → 'Can't retrieve logs ... configured logging driver does not support reading' (LogConfig type none); 0 request lines in 15m and 0 in 60m","done":"wallet-service Up 8 min healthy commit f5caada3, pool 2/2, container started 11:00:05Z restarts=0 exit=0; logs unreadable so no latency/error counts or hypothesis","mention":"@oncall"}
+{"time":"2026-12-14T12:35:08.904Z","skill":"incident-analysis","step":"step 2-3 (logs)","reason":"docker compose logs --no-log-prefix --since 60m wallet-service → 'configured logging driver does not support reading' (LogConfig type none); 0 request lines in 15m and 0 in 60m; wallet-service restarted 12:34:29Z, pool 2/2","done":"wallet-service Up 21s healthy commit 3d3e1ab pool 2/2 started 12:34:29Z restarts=0 exit=0; logs unreadable so no latency/error counts or /purchase data","mention":"@oncall"}
 ```
 
 With `SLACK_WEBHOOK_URL` set in the environment Hermes runs in, the same alert goes to Slack
 (`ONCALL_MENTION` sets who is tagged):
 
 > :rotating_light: **incident-analysis** stopped at **step 2-3 (logs)**
-> Reason: docker compose logs --no-log-prefix --since 60m wallet-service → 'Can't retrieve logs ... configured logging driver does not support reading' (LogConfig type none); 0 request lines in 15m and 0 in 60m
-> Done: wallet-service Up 8 min healthy commit f5caada3, pool 2/2, container started 11:00:05Z restarts=0 exit=0; logs unreadable so no latency/error counts or hypothesis
+> Reason: docker compose logs --no-log-prefix --since 60m wallet-service → 'configured logging driver does not support reading' (LogConfig type none); 0 request lines in 15m and 0 in 60m; wallet-service restarted 12:34:29Z, pool 2/2
+> Done: wallet-service Up 21s healthy commit 3d3e1ab pool 2/2 started 12:34:29Z restarts=0 exit=0; logs unreadable so no latency/error counts or /purchase data
 > cc @oncall
 
 <!-- screenshot: docs/img/stop-report.png -->
